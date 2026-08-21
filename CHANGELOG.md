@@ -3,6 +3,13 @@
 Alle nennenswerten Änderungen werden hier dokumentiert.
 Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [1.6.3] — 2026-08-21
+
+### Behoben
+- **KI-Analyse crashte bei gebündelten PDFs mit `AttributeError: 'list' object has no attribute 'get'`.** Bei mehrseitigen Bündeln hat Gemini das Deckblatt gelegentlich als mehrere Belege interpretiert und statt eines einzelnen JSON-Objekts ein JSON-Array zurückgegeben. Prompt stellt jetzt klar, dass nur das Deckblatt/der erste Beleg zählt und immer genau ein Objekt erwartet wird; zusätzlich fängt der Code ein Array defensiv ab (nimmt das erste Element).
+
+---
+
 ## [1.6.2] — 2026-05-27
 
 ### Hinzugefügt
