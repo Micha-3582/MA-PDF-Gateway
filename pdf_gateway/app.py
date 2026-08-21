@@ -721,7 +721,10 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
         try:
             client = genai.Client(api_key=self.api_settings["api_key"])
             prompt_template = (
-                'Analysiere das Dokument. Gib NUR JSON zurück, ohne Erklärungen: '
+                'Analysiere die gezeigte Seite (Deckblatt) eines Dokuments. Falls es sich um ein '
+                'gebündeltes Dokument mit mehreren Belegen handelt, ist ausschließlich der erste '
+                'Beleg auf dem Deckblatt relevant – ignoriere alle weiteren. '
+                'Gib NUR ein einzelnes JSON-Objekt zurück, ohne Erklärungen und ohne Array: '
                 '{{"kategorie": "...", "datum": "JJJJ-MM-TT", "aussteller": "...", "betrag": "..."}}. '
                 'Erlaubte Kategorien: {cats}.'
             )
@@ -743,6 +746,8 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
                         config=types.GenerateContentConfig(response_mime_type="application/json"),
                     )
                     res = json.loads(resp.text)
+                    if isinstance(res, list):
+                        res = res[0] if res else None
                     if res:
                         cat = res.get("kategorie", "Information")
                         date = fix_date_format(str(res.get("datum", "")))
