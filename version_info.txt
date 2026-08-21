@@ -1,0 +1,28 @@
+﻿# UTF-8
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(1, 6, 2, 0),
+    prodvers=(1, 6, 2, 0),
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable(
+        u'040704B0',
+        [StringStruct(u'CompanyName', u'MA-Multiservice.de'),
+         StringStruct(u'FileDescription', u'MA-PDF Gateway'),
+         StringStruct(u'FileVersion', u'1.6.2'),
+         StringStruct(u'InternalName', u'MA-PDF-Gateway'),
+         StringStruct(u'LegalCopyright', u'(c) MA-Multiservice.de'),
+         StringStruct(u'OriginalFilename', u'MA-PDF-Gateway.exe'),
+         StringStruct(u'ProductName', u'MA-PDF Gateway'),
+         StringStruct(u'ProductVersion', u'1.6.2')])
+    ]),
+    VarFileInfo([VarStruct(u'Translation', [0x0407, 1200])])
+  ]
+)
