@@ -19,6 +19,7 @@ direkt an deine Paperless-ngx-Instanz oder speichert es lokal.
 - **KI-Klassifizierung** via Google Gemini: erkennt Kategorie, Datum, Aussteller, Betrag → schlägt sprechenden Dateinamen vor
 - **Direkter Upload** an Paperless-ngx (Token-Auth), oder lokales Speichern
 - **Logging** in `~/Documents/MA-PDF Gateway/gateway.log`
+- **Crash-Handler**, **Single-Instance**, **Versions-Check**, **What's New**-Dialog
 
 ## Installation (Endnutzer)
 
@@ -97,6 +98,13 @@ PDF-Gateway/
 │   ├── paths.py              # SETTINGS_DIR/TEMP_DIR/LOG_FILE/resource_path
 │   ├── logging_setup.py      # File-Logger
 │   ├── util.py               # sanitize_filename, fix_date_format, center_window
+│   ├── settings.py           # Settings-Verwaltung (gateway_settings.json)
+│   ├── security.py           # Token-/Key-Handling
+│   ├── crash_handler.py      # Unhandled-Exception-Hook
+│   ├── single_instance.py    # verhindert Mehrfachstart
+│   ├── version_check.py      # Update-Check
+│   ├── whats_new.py          # "Was ist neu"-Dialog
+│   ├── about.py              # About-Dialog
 │   ├── image_ops.py          # enhance_document_image
 │   ├── pdf_ops.py            # normalize_pdf_to_a4, calculate_safe_matrix, …
 │   ├── widgets.py            # InfoDialog, LoadingSpinner, ToolTip, apply_icon
