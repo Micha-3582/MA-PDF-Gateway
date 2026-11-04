@@ -44,6 +44,16 @@ SMART_MIN_TEXT_PER_PAGE: int = 50
 # (2480x3508 = 8.7M).
 MAX_SAFE_IMAGE_PIXELS: int = 10_000_000
 
+# Effektive Auflösung eines eingebetteten Bildes = Pixel / tatsächliche
+# Darstellungsgröße auf der Seite. Typischer Fall: ein Firmenlogo von 3x1 cm,
+# das mit 11396x3983 Pixeln (~8900 dpi) eingebettet ist. Entpackt braucht das
+# >150 MB RAM pro Seite und lässt den Paperless-Worker per SIGKILL sterben,
+# obwohl die Datei nur <1 MB groß ist. Bilder über SMART_MAX_EFFECTIVE_DPI
+# werden daher auf SMART_TARGET_DPI heruntergerechnet (Hysterese, damit
+# unkritische Bilder nicht unnötig neu komprimiert werden).
+SMART_MAX_EFFECTIVE_DPI: int = 400
+SMART_TARGET_DPI: int = 300
+
 # --- UI-Maße ---
 THUMB_W: int = 300
 THUMB_H: int = 420

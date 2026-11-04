@@ -25,7 +25,10 @@ from .constants import (
     A4_WIDTH_PT,
     EXPORT_DPI,
     MAX_EXPORT_PIXELS,
+    MAX_SAFE_IMAGE_PIXELS,
     PT_PER_INCH,
+    SMART_MAX_EFFECTIVE_DPI,
+    SMART_TARGET_DPI,
 )
 from .logging_setup import logger
 
@@ -94,6 +97,131 @@ def calculate_safe_matrix(
         )
 
     return fitz.Matrix(zoom, zoom)
+
+
+class UnsupportedImageError(Exception):
+    """Ein übergroßes Bild hat Eigenschaften, die wir nicht sicher
+    verkleinern können (z.B. Stencil-/Color-Key-Maske). Der Aufrufer fällt
+    dann auf den Raster-Export zurück."""
+
+
+def shrink_oversized_images(
+    doc: fitz.Document,
+    jpeg_quality: int = 75,
+    max_dpi: int = SMART_MAX_EFFECTIVE_DPI,
+    target_dpi: int = SMART_TARGET_DPI,
+    max_pixels: int = MAX_SAFE_IMAGE_PIXELS,
+) -> int:
+    """Rechnet übergroße eingebettete Bilder in-place herunter (Text-Layer
+    und Seitenstruktur bleiben unangetastet).
+
+    Maßgeblich ist die *effektive Auflösung*: Pixel geteilt durch die Größe,
+    in der das Bild auf der Seite tatsächlich erscheint. Ein 3x1 cm großes
+    Logo mit 11396x3983 Pixeln (~8900 dpi) wird so auf ~300 dpi (383x134 px)
+    reduziert, statt wie früher nur stur auf 10 Mio. Pixel. Zusätzlich gilt
+    weiterhin die absolute Obergrenze ``max_pixels``.
+
+    Die Transparenzmaske (SMask) bleibt erhalten, wird mitskaliert und als
+    eigenes Objekt neu angelegt (ein evtl. geteiltes Original bleibt
+    unverändert). Das Basisbild wird als JPEG neu geschrieben.
+
+    Returns:
+        Anzahl der verkleinerten Bilder.
+
+    Raises:
+        UnsupportedImageError: übergroßes Bild mit Stencil-/Color-Key-Maske.
+        Exception: bei jedem anderen Fehler beim Dekodieren/Schreiben – der
+            Aufrufer soll dann auf Raster-Export zurückfallen.
+    """
+    # xref -> (Breite px, Höhe px, SMask-xref)
+    images: dict[int, tuple[int, int, int]] = {}
+    # xref -> längste dargestellte Kante in pt (über alle Seiten)
+    placed_pt: dict[int, float] = {}
+
+    for page in doc:
+        for item in page.get_images(full=True):
+            images.setdefault(item[0], (item[2], item[3], item[1]))
+        for info in page.get_image_info(xrefs=True):
+            xref = info.get("xref", 0)
+            if not xref:
+                continue
+            x0, y0, x1, y1 = info["bbox"]
+            side = max(x1 - x0, y1 - y0)
+            placed_pt[xref] = max(placed_pt.get(xref, 0.0), side)
+
+    shrunk = 0
+    for xref, (w, h, smask) in images.items():
+        px = w * h
+        scale = 1.0
+        side_pt = placed_pt.get(xref, 0.0)
+        eff_dpi = max(w, h) / (side_pt / PT_PER_INCH) if side_pt >= 1.0 else 0.0
+
+        if eff_dpi > max_dpi:
+            scale = min(scale, target_dpi / eff_dpi)
+        if px > max_pixels:
+            scale = min(scale, (max_pixels / px) ** 0.5)
+        if scale >= 1.0:
+            continue
+
+        # Stencil-/Color-Key-Masken lassen sich nach dem Neukodieren nicht
+        # mehr korrekt darstellen -> lieber sauber auf Raster ausweichen.
+        if doc.xref_get_key(xref, "ImageMask")[1] == "true" or doc.xref_get_key(xref, "Mask")[0] != "null":
+            raise UnsupportedImageError(f"xref {xref}: Stencil-/Color-Key-Maske")
+
+        new_w = max(1, round(w * scale))
+        new_h = max(1, round(h * scale))
+
+        pix = fitz.Pixmap(doc, xref)
+        if pix.alpha:
+            pix = fitz.Pixmap(pix, 0)  # Alpha-Kanal verwerfen, Maske kommt aus SMask
+        if pix.colorspace is None or pix.colorspace.n not in (1, 3):
+            pix = fitz.Pixmap(fitz.csRGB, pix)  # CMYK & Co. -> RGB
+        small = fitz.Pixmap(pix, new_w, new_h, None)
+        del pix
+
+        new_mask: fitz.Pixmap | None = None
+        if smask:
+            mask = fitz.Pixmap(doc, smask)
+            new_mask = fitz.Pixmap(mask, new_w, new_h, None)
+            del mask
+            # Komplett deckende Maske bringt nichts -> weglassen
+            if new_mask.samples.count(255) == len(new_mask.samples):
+                new_mask = None
+
+        jpeg = small.tobytes("jpeg", jpg_quality=jpeg_quality)
+        del small
+
+        doc.update_stream(xref, jpeg, new=False, compress=False)
+        doc.xref_set_key(xref, "Filter", "/DCTDecode")
+        doc.xref_set_key(xref, "DecodeParms", "null")
+        doc.xref_set_key(xref, "Decode", "null")
+        doc.xref_set_key(xref, "Width", str(new_w))
+        doc.xref_set_key(xref, "Height", str(new_h))
+        doc.xref_set_key(xref, "BitsPerComponent", "8")
+        # ColorSpace passend zum JPEG (Graustufen bleiben Graustufen)
+        jpeg_gray = (fitz.Pixmap(jpeg).colorspace.n == 1)
+        doc.xref_set_key(xref, "ColorSpace", "/DeviceGray" if jpeg_gray else "/DeviceRGB")
+
+        if new_mask is not None:
+            sm_xref = doc.get_new_xref()
+            doc.update_object(
+                sm_xref,
+                f"<</Type/XObject/Subtype/Image/ColorSpace/DeviceGray"
+                f"/BitsPerComponent 8/Width {new_w}/Height {new_h}>>",
+            )
+            doc.update_stream(sm_xref, new_mask.samples, new=False, compress=True)
+            doc.xref_set_key(xref, "SMask", f"{sm_xref} 0 R")
+        else:
+            doc.xref_set_key(xref, "SMask", "null")
+
+        shrunk += 1
+        logger.info(
+            "Bild xref=%d verkleinert: %dx%d (%.1f MP, eff. %.0f dpi) -> %dx%d (%s)",
+            xref, w, h, px / 1e6, eff_dpi, new_w, new_h,
+            "mit Transparenz" if new_mask is not None else "ohne Transparenz",
+        )
+
+    return shrunk
 
 
 def get_compressed_pdf_bytes(image_path: str, quality: int = 75) -> bytes:

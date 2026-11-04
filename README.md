@@ -10,7 +10,7 @@ direkt an deine Paperless-ngx-Instanz oder speichert es lokal.
 
 - **Drag&Drop-Import** von PDF, JPG/JPEG/PNG und TXT
 - **A4-Normalisierung** aller eingehenden Dokumente
-- **Smart-Export**: Text-Layer und PDF-Struktur bleiben erhalten, wo möglich — nur übergroße eingebettete Bilder werden heruntersampled (schützt vor `DecompressionBombError` in Paperless' OCR-Pipeline)
+- **Smart-Export**: Text-Layer und PDF-Struktur bleiben erhalten, wo möglich — nur überauflösende eingebettete Bilder werden anhand ihrer tatsächlichen Darstellungsgröße auf 300 dpi heruntergerechnet, Transparenz bleibt erhalten (schützt vor `DecompressionBombError` und Speichermangel/SIGKILL in Paperless' OCR-Pipeline, z. B. bei Lohnabrechnungen mit riesig eingebettetem Logo)
 - **Adaptiver Zoom-Cap** bei reinen Scan-PDFs (≤ 4 Mio. Pixel pro Seite)
 - **Bildoptimierung** (Anti-Grauschleier) regelbar von 0–100 %
 - **Seiten-Editor**: umordnen, rotieren, einzelne Seiten extrahieren, Optimierung pro Seite

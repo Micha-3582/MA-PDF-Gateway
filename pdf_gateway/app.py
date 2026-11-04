@@ -30,7 +30,6 @@ from .constants import (
     EXPORT_A4_LONG_PX,
     EXPORT_A4_SHORT_PX,
     EXPORT_DPI,
-    MAX_SAFE_IMAGE_PIXELS,
     SMART_MIN_TEXT_PER_PAGE,
     TILE_W,
 )
@@ -39,10 +38,12 @@ from .image_ops import enhance_document_image
 from .logging_setup import logger
 from .paths import TEMP_DIR
 from .pdf_ops import (
+    UnsupportedImageError,
     calculate_safe_matrix,
     convert_text_to_pdf,
     get_compressed_pdf_bytes,
     normalize_pdf_to_a4,
+    shrink_oversized_images,
 )
 from .about import show_about
 from .reorder_window import VisualReorderWindow
@@ -1017,57 +1018,20 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
                 return False
 
             qual = int(self.api_settings.get("jpeg_quality", 75))
-            processed_xrefs: set[int] = set()
-            replaced = 0
-
-            for page in src:
-                for img in page.get_images(full=True):
-                    xref = img[0]
-                    if xref in processed_xrefs:
-                        continue
-                    processed_xrefs.add(xref)
-
-                    try:
-                        info = src.extract_image(xref)
-                    except Exception:
-                        logger.debug("Smart-Export: extract_image fehlgeschlagen xref=%d", xref, exc_info=True)
-                        continue
-
-                    px = info.get("width", 0) * info.get("height", 0)
-                    if px <= MAX_SAFE_IMAGE_PIXELS:
-                        continue
-
-                    try:
-                        pil_img = Image.open(io.BytesIO(info["image"]))
-                        if pil_img.mode == "RGBA":
-                            bg = Image.new("RGB", pil_img.size, (255, 255, 255))
-                            bg.paste(pil_img, mask=pil_img.split()[3])
-                            pil_img = bg
-                        elif pil_img.mode != "RGB":
-                            pil_img = pil_img.convert("RGB")
-
-                        ratio = (MAX_SAFE_IMAGE_PIXELS / px) ** 0.5
-                        new_w = max(1, int(pil_img.width * ratio))
-                        new_h = max(1, int(pil_img.height * ratio))
-                        pil_img = pil_img.resize((new_w, new_h), Image.LANCZOS)
-
-                        buf = io.BytesIO()
-                        pil_img.save(buf, format="JPEG", quality=qual, optimize=True)
-
-                        page.replace_image(xref, stream=buf.getvalue())
-                        replaced += 1
-                        logger.info(
-                            "Smart-Export (%s): Bild xref=%d %dx%d -> %dx%d (Pixel: %s -> %s)",
-                            os.path.basename(src_path), xref,
-                            info["width"], info["height"], new_w, new_h,
-                            px, new_w * new_h,
-                        )
-                    except Exception:
-                        logger.exception(
-                            "Smart-Export: replace_image fehlgeschlagen xref=%d, Fallback auf Raster",
-                            xref,
-                        )
-                        return False
+            try:
+                replaced = shrink_oversized_images(src, qual)
+            except UnsupportedImageError as exc:
+                logger.warning(
+                    "Smart-Export (%s): %s – Fallback auf Raster",
+                    os.path.basename(src_path), exc,
+                )
+                return False
+            except Exception:
+                logger.exception(
+                    "Smart-Export: Bild-Verkleinerung fehlgeschlagen (%s), Fallback auf Raster",
+                    os.path.basename(src_path),
+                )
+                return False
 
             try:
                 src.save(output_path, garbage=4, deflate=True, deflate_images=True, deflate_fonts=True)

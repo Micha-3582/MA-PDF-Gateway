@@ -3,6 +3,19 @@
 Alle nennenswerten Änderungen werden hier dokumentiert.
 Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [1.6.4] — 2026-11-04
+
+### Behoben
+- **Lohnabrechnungen (Entgeltnachweis aus dem Lohnbüro) ließen sich nicht in Paperless importieren** – der Worker brach mit `Worker exited prematurely: signal 9 (SIGKILL)` ab. Ursache: Das Firmenlogo (nur ~3 × 1 cm groß) war mit 11396 × 3983 Pixeln (≈ 8900 dpi, 45 MP) samt Transparenzmaske eingebettet. Die Datei ist nur ~900 KB groß, entpackt aber braucht jede Seite weit über 100 MB RAM, sodass der Kernel den Paperless-Worker wegen Speichermangel beendet.
+- **Smart-Export rechnet Bilder jetzt nach effektiver Auflösung herunter** (Pixel ÷ tatsächliche Darstellungsgröße auf der Seite) statt nur nach einer festen Pixel-Obergrenze: Bilder über 400 dpi werden auf 300 dpi verkleinert, die Obergrenze von 10 MP pro Bild gilt zusätzlich. Das Logo oben schrumpft damit von 45,4 MP auf 0,05 MP (383 × 134 px); Text-Layer und Seitenstruktur bleiben erhalten.
+- **Transparenzmasken (SMask) gehen beim Verkleinern nicht mehr verloren** und werden mitskaliert. Außerdem bleibt keine unbenutzte zweite Bildkopie mehr in der Datei zurück.
+- Bilder mit Stencil-/Color-Key-Maske, die sich nicht sicher verkleinern lassen, lösen den Raster-Export als Fallback aus, statt ein kaputtes PDF zu erzeugen.
+
+### Geändert
+- Die Bild-Verkleinerung steckt jetzt als eigenständige, UI-freie Funktion `shrink_oversized_images()` in `pdf_ops.py` (vorher inline in `app.py`).
+
+---
+
 ## [1.6.3] — 2026-08-21
 
 ### Behoben
