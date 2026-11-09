@@ -50,7 +50,7 @@ UninstallDisplayName={#AppName}
 
 ; Output
 OutputDir=installer
-OutputBaseFilename=MA-PDF-Gateway-Setup-v{#AppVersion}
+OutputBaseFilename=MA-PDF-Gateway-v{#AppVersion}
 
 ; Architektur
 ArchitecturesAllowed=x64compatible

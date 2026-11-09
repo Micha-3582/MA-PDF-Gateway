@@ -24,7 +24,7 @@ direkt an deine Paperless-ngx-Instanz oder speichert es lokal.
 
 ## Installation (Endnutzer)
 
-Den Installer `MA-PDF-Gateway-Setup-v<version>.exe` ausführen — keine Admin-Rechte nötig, kein UAC-Prompt. Die App wird unter `%LOCALAPPDATA%\Programs\MA-PDF Gateway` installiert.
+Den Installer `MA-PDF-Gateway-v<version>.exe` ausführen — keine Admin-Rechte nötig, kein UAC-Prompt. Die App wird unter `%LOCALAPPDATA%\Programs\MA-PDF Gateway` installiert.
 
 Settings, Logs und Temp-Dateien liegen im Nutzerordner:
 
@@ -76,7 +76,7 @@ PAPERLESS_OCR_THREADS=2                    # OCR-Last begrenzen
 Erzeugt:
 
 - `dist\MA-PDF-Gateway\MA-PDF-Gateway.exe` — fertige App (one-folder)
-- `installer\MA-PDF-Gateway-Setup-v<version>.exe` — Per-User-Installer
+- `installer\MA-PDF-Gateway-v<version>.exe` — Per-User-Installer
 
 Flags:
 - `-Clean` — `build/`, `dist/`, `installer/` vorher löschen

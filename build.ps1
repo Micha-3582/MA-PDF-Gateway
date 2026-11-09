@@ -2,7 +2,7 @@
 #  MA-PDF Gateway - Build-Script
 #  Liest __version__ aus pdf-gateway.py, erzeugt version_info.txt,
 #  ruft PyInstaller und Inno Setup auf. Endergebnis:
-#  installer\MA-PDF-Gateway-Setup-v<version>.exe
+#  installer\MA-PDF-Gateway-v<version>.exe
 #
 #  Voraussetzungen:
 #    - PyInstaller          (pip install pyinstaller)
@@ -146,7 +146,7 @@ try {
 }
 if ($issExit -ne 0) { throw "Inno Setup fehlgeschlagen (Exit $issExit)" }
 
-$installerFile = Join-Path $root "installer\MA-PDF-Gateway-Setup-v$version.exe"
+$installerFile = Join-Path $root "installer\MA-PDF-Gateway-v$version.exe"
 if (Test-Path $installerFile) {
     $sizeMB = [math]::Round((Get-Item $installerFile).Length / 1MB, 1)
     Write-Host ''
