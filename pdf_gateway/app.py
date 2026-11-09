@@ -903,11 +903,26 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
             tile = FileTile(
                 self.scroll_frame, d, d["path"] in self.selected_paths,
                 self.select_file, self.remove_file, self.open_visual_editor,
+                category_cb=self.apply_category,
             )
             tile.grid(row=i // cols, column=i % cols, padx=15, pady=15)
             self._tile_cache[d["path"]] = tile
 
         self.update_button_states()
+
+    def apply_category(self, source_path: str, new_cat: str) -> None:
+        """Von Hand gewählte Kategorie: gehört die Kachel zur aktuellen
+        Auswahl, bekommen ALLE markierten Dateien die Kategorie, sonst nur
+        die Datei, an der gewählt wurde."""
+        if source_path in self.selected_paths:
+            targets = list(self.selected_paths)
+        else:
+            targets = [source_path]
+        for p in targets:
+            tile = self._tile_cache.get(p)
+            if tile is not None:
+                tile.apply_category(new_cat)
+        logger.info("Kategorie '%s' auf %d Datei(en) angewendet", new_cat, len(targets))
 
     def open_visual_editor(self, file_data: dict[str, Any]) -> None:
         if self.reorder_win and self.reorder_win.winfo_exists():

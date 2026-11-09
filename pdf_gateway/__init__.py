@@ -15,5 +15,5 @@ Dieses Paket bündelt die App in fokussierte Module:
     app             - Hauptfenster und Workflow-Logik
 """
 
-__version__ = "1.6.4"
+__version__ = "1.7.0"
 __all__ = ["__version__"]

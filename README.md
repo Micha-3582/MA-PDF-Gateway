@@ -16,6 +16,7 @@ direkt an deine Paperless-ngx-Instanz oder speichert es lokal.
 - **Seiten-Editor**: umordnen, rotieren, einzelne Seiten extrahieren, Optimierung pro Seite
 - **Mini-Editor** zum Aufbringen von Text, Stempeln, Unterschriften und Logos
 - **Bündeln** mehrerer Dokumente zu einem PDF
+- **Kategorie für mehrere Dateien gleichzeitig**: alle markieren, bei einer Datei die Kategorie wählen – gilt für alle markierten
 - **KI-Klassifizierung** via Google Gemini: erkennt Kategorie, Datum, Aussteller, Betrag → schlägt sprechenden Dateinamen vor
 - **Direkter Upload** an Paperless-ngx (Token-Auth), oder lokales Speichern
 - **Logging** in `~/Documents/MA-PDF Gateway/gateway.log`

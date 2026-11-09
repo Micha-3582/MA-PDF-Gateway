@@ -3,6 +3,13 @@
 Alle nennenswerten Änderungen werden hier dokumentiert.
 Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [1.7.0] — 2026-11-09
+
+### Hinzugefügt
+- **Kategorie für alle markierten Dateien:** Wählt man bei einer markierten Datei von Hand eine Kategorie, bekommen jetzt alle markierten Dokumente diese Kategorie (inkl. Präfix im Dateinamen). Ist die Datei, an der gewählt wird, nicht markiert, gilt die Wahl wie bisher nur für diese eine Datei.
+
+---
+
 ## [1.6.4] — 2026-11-04
 
 ### Behoben

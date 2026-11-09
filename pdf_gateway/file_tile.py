@@ -25,7 +25,12 @@ class FileTile(tk.Frame):
         select_cb: Callable[[str, tk.Event | None], None],
         remove_cb: Callable[[str], None],
         edit_cb: Callable[[dict[str, Any]], None],
+        category_cb: Callable[[str, str], None] | None = None,
     ) -> None:
+        # Wird mit (Pfad, neue Kategorie) aufgerufen, wenn der Nutzer die
+        # Kategorie von Hand wählt. Die App wendet sie dann auf alle
+        # markierten Dateien an. Ohne Callback gilt sie nur für diese Kachel.
+        self._category_cb = category_cb
         self.file_data = file_data
         self.file_path = file_data["path"]
         # Page count cachen – wird in set_selected() für die Border-Farbe
@@ -80,10 +85,19 @@ class FileTile(tk.Frame):
         new_cat = self.cat_cb.get()
         if new_cat == CATEGORIES[0]:
             return
+        if self._category_cb is not None:
+            self._category_cb(self.file_path, new_cat)
+        else:
+            self.apply_category(new_cat)
+
+    def apply_category(self, new_cat: str) -> None:
+        """Setzt die Kategorie dieser Kachel und tauscht das Präfix im
+        Dateinamen aus (``Kategorie_-_Rest``)."""
         curr = self.ent_name.get()
         new_name = f"{new_cat}_-_" + (curr.split("_-_", 1)[1] if "_-_" in curr else curr)
         self.ent_name.delete(0, tk.END)
         self.ent_name.insert(0, sanitize_filename(new_name))
+        self.cat_cb.set(new_cat)
         self.file_data["cat"] = new_cat
         self.file_data["suggested_name"] = self.ent_name.get()
 
