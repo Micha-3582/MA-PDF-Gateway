@@ -12,8 +12,9 @@ Dieses Paket bündelt die App in fokussierte Module:
     editor_window   - Mini-PDF-Editor (Stempel/Unterschrift/Text einfügen)
     reorder_window  - Seiten-Editor (umordnen, rotieren, optimieren, löschen)
     file_tile       - eine Datei-Kachel im Hauptraster
+    ai              - KI-Klassifizierung (Ollama lokal oder Gemini)
     app             - Hauptfenster und Workflow-Logik
 """
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"
 __all__ = ["__version__"]

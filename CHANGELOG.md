@@ -3,6 +3,23 @@
 Alle nennenswerten Änderungen werden hier dokumentiert.
 Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [1.8.0] — 2026-12-05
+
+### Hinzugefügt
+- **Lokale KI-Analyse mit Ollama** als Alternative zu Gemini, umschaltbar in den Einstellungen („KI-Analyse: Lokal (Ollama) / Gemini“). Lokal ist kein API-Schlüssel nötig und kein Dokument verlässt den PC (Anfragen gehen nur an `127.0.0.1:11434`). Modell vorbelegt mit `gemma4:12b`. **Lokal ist die neue Voreinstellung**, auch für bestehende Installationen; wer weiter Gemini nutzen will, stellt in den Einstellungen um (der gespeicherte API-Schlüssel bleibt erhalten).
+- Klare Meldung, wenn Ollama nicht läuft oder das Modell nicht installiert ist; schlägt die lokale Analyse bei einzelnen Dateien fehl, erscheint eine Sammelmeldung.
+
+### Behoben
+- **Beträge mit Tausenderpunkt** (`1.286,45`) führten zu einem Fehler, die Datei bekam keinen Namensvorschlag.
+- Fehlende Angaben, die das Modell als Text `null` liefert, landen nicht mehr im Dateinamen; ohne Datum entsteht kein doppelter Unterstrich mehr.
+- Eine Kategorie außerhalb der Auswahlliste wird auf „Information“ gesetzt.
+
+### Geändert
+- Die KI-Logik liegt jetzt UI-frei in `pdf_gateway/ai.py`.
+- Das Einstellungsfenster passt seine Höhe an die sichtbaren Felder an.
+
+---
+
 ## [1.7.0] — 2026-11-09
 
 ### Hinzugefügt

@@ -28,6 +28,10 @@ from .widgets import apply_icon
 # Wenn eine Version hier fehlt, zeigt der Dialog "Vollständige Details im
 # Changelog" – siehe show_release_notes().
 RELEASE_NOTES: dict[str, list[str]] = {
+    "1.8.0": [
+        "KI-Analyse jetzt auch lokal mit Ollama: In den Einstellungen unter „KI-Analyse“ zwischen „Lokal (Ollama)“ und „Gemini“ wählen. Lokal verlässt kein Dokument den PC und es ist kein API-Schlüssel nötig. Lokal ist jetzt voreingestellt; für Gemini einfach umschalten.",
+        "Fix: Beträge mit Tausenderpunkt (z. B. 1.286,45) werden richtig erkannt – vorher bekam die Datei keinen Namensvorschlag.",
+    ],
     "1.6.2": [
         "Neue Kategorien: 'Kochrezepte' und 'Zertifikate' stehen jetzt in der Kategorie-Auswahl zur Verfuegung.",
     ],

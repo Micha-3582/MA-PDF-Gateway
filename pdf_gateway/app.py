@@ -4,9 +4,7 @@ Upload-an-Paperless oder lokales Speichern.
 from __future__ import annotations
 
 import io
-import json
 import os
-import re
 import sys
 import threading
 import tkinter as tk
@@ -23,6 +21,7 @@ from PIL import Image
 from tkinterdnd2 import DND_FILES, TkinterDnD
 
 from . import __version__
+from . import ai
 from . import settings as settings_module
 from .constants import (
     CATEGORIES,
@@ -48,7 +47,7 @@ from .pdf_ops import (
 from .about import show_about
 from .reorder_window import VisualReorderWindow
 from .whats_new import should_show as should_show_release_notes, show_release_notes
-from .util import center_window, center_window_on_screen, fix_date_format, sanitize_filename
+from .util import center_window, center_window_on_screen, sanitize_filename
 from .widgets import (
     ConfirmDialog,
     DisabledToolTip,
@@ -163,8 +162,8 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
 
         self.btn_ki = tk.Button(btn_box, text="🪄 KI-Analyse", font=("Segoe UI", 10, "bold"), width=12, bd=0, relief="flat", command=self.start_batch_ai)
         self.btn_ki.pack(side="left", padx=5)
-        DisabledToolTip(self.btn_ki, lambda: "API-Key fehlt (siehe Einstellungen)")
-        ToolTip(self.btn_ki, lambda: "KI-Klassifizierung aller Dateien (Kategorie, Datum, Aussteller)")
+        DisabledToolTip(self.btn_ki, self._ki_disabled_text)
+        ToolTip(self.btn_ki, self._ki_tooltip_text)
 
         self.btn_save = tk.Button(btn_box, text="💾 Speichern", font=("Segoe UI", 10, "bold"), width=12, bd=0, relief="flat", command=self.save_locally)
         self.btn_save.pack(side="left", padx=5)
@@ -191,6 +190,23 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
         if not self.api_settings.get("url") or not self.api_settings.get("token"):
             return "Paperless Zugangsdaten fehlen"
         return ""
+
+    def _uses_ollama(self) -> bool:
+        return self.api_settings.get("ai_provider") == ai.PROVIDER_OLLAMA
+
+    def _ollama_model(self) -> str:
+        return str(self.api_settings.get("ollama_model", "")).strip() or ai.OLLAMA_DEFAULT_MODEL
+
+    def _ki_disabled_text(self) -> str:
+        if not self._uses_ollama() and not self.api_settings.get("api_key"):
+            return "API-Key fehlt (siehe Einstellungen)"
+        return "Keine Datei vorhanden"
+
+    def _ki_tooltip_text(self) -> str:
+        if str(self.btn_ki["state"]) == tk.DISABLED:
+            return ""
+        where = "lokal mit Ollama" if self._uses_ollama() else "mit Google Gemini"
+        return f"KI-Klassifizierung aller Dateien (Kategorie, Datum, Aussteller) – {where}"
 
     def _buendeln_tooltip_text(self) -> str:
         sel_count = len([d for d in self.file_data_list if d["path"] in self.selected_paths])
@@ -376,7 +392,8 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
         else:
             self.btn_buendeln.config(state=tk.DISABLED, bg="#e2e6ea", fg="#aaa", cursor="arrow")
 
-        if self.api_settings.get("api_key") and len(self.file_data_list) > 0:
+        ki_ready = self._uses_ollama() or bool(self.api_settings.get("api_key"))
+        if ki_ready and len(self.file_data_list) > 0:
             self.btn_ki.config(state=tk.NORMAL, bg="#6f42c1", fg="white", cursor="hand2", activebackground="#5a32a3", activeforeground="white")
         else:
             self.btn_ki.config(state=tk.DISABLED, bg="#e2e6ea", fg="#aaa", cursor="arrow")
@@ -527,6 +544,35 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
                 fg="blue", cursor="hand2", bd=0,
                 command=lambda: webbrowser.open("https://aistudio.google.com/app/apikey"),
             ).pack(anchor="w", pady=5)
+        elif key == "ai_provider":
+            tk.Label(c, text="KI-Analyse", font=("Segoe UI", 11, "bold")).pack(anchor="w")
+            tk.Label(
+                c,
+                text=(
+                    "Lokal (Ollama): Die Analyse läuft auf diesem PC, kein Dokument verlässt "
+                    "den Rechner und es ist kein API-Schlüssel nötig. Dafür muss Ollama "
+                    "installiert und gestartet sein, am besten mit einer starken Grafikkarte.\n\n"
+                    "Gemini: Das Deckblatt wird zur Analyse an Google gesendet. Dafür ist ein "
+                    "API-Schlüssel nötig."
+                ),
+                justify="left", wraplength=400,
+            ).pack(pady=10, anchor="w")
+        elif key == "ollama_model":
+            tk.Label(c, text="Ollama-Modell", font=("Segoe UI", 11, "bold")).pack(anchor="w")
+            tk.Label(
+                c,
+                text=(
+                    "Name des installierten Modells. Es muss Bilder lesen können. "
+                    f"Vorgabe: {ai.OLLAMA_DEFAULT_MODEL}\n\n"
+                    f"Installieren mit:  ollama pull {ai.OLLAMA_DEFAULT_MODEL}"
+                ),
+                justify="left", wraplength=400,
+            ).pack(pady=10, anchor="w")
+            tk.Button(
+                c, text="Ollama herunterladen: ollama.com",
+                fg="blue", cursor="hand2", bd=0,
+                command=lambda: webbrowser.open("https://ollama.com/download"),
+            ).pack(anchor="w", pady=5)
         elif key == "model":
             tk.Label(c, text="KI-Modell", font=("Segoe UI", 11, "bold")).pack(anchor="w")
             tk.Label(
@@ -551,32 +597,62 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
 
         self.settings_win = tk.Toplevel(self)
         self.settings_win.title("Einstellungen")
-        self.settings_win.geometry("440x500")
+        # Keine feste Größe: die Höhe richtet sich nach den sichtbaren Feldern
+        # (lokal/Gemini) und der Windows-Skalierung.
+        self.settings_win.minsize(440, 0)
         self.settings_win.transient(self)
         apply_icon(self.settings_win)
         self.settings_win.bind("<Escape>", lambda _e: self.settings_win.destroy())
-        center_window(self.settings_win, self)
 
         entries: dict[str, tk.Entry] = {}
-        config_items = {
-            "url": "Paperless URL:",
-            "token": "persönlicher Paperless-Token:",
-            "api_key": "Gemini API Key:",
-            "model": "KI-Modell:",
-        }
-        for k, t in config_items.items():
-            f = tk.Frame(self.settings_win)
+
+        def add_field(parent: tk.Misc, key: str, label: str) -> None:
+            f = tk.Frame(parent)
             f.pack(fill="x", padx=15, pady=(8, 0))
             lbl_f = tk.Frame(f)
             lbl_f.pack(side="left")
-            tk.Label(lbl_f, text=t, font=("Segoe UI", 9, "bold")).pack(side="left")
+            tk.Label(lbl_f, text=label, font=("Segoe UI", 9, "bold")).pack(side="left")
             h = tk.Label(lbl_f, text=" [?]", fg="blue", cursor="hand2", font=("Segoe UI", 8, "bold"))
             h.pack(side="left")
-            h.bind("<Button-1>", lambda e, k_id=k: self.show_detailed_help(k_id))
-            ent = tk.Entry(self.settings_win)
-            ent.insert(0, self.api_settings.get(k, ""))
+            h.bind("<Button-1>", lambda _e: self.show_detailed_help(key))
+            ent = tk.Entry(parent)
+            ent.insert(0, self.api_settings.get(key, ""))
             ent.pack(fill="x", padx=15)
-            entries[k] = ent
+            entries[key] = ent
+
+        add_field(self.settings_win, "url", "Paperless URL:")
+        add_field(self.settings_win, "token", "persönlicher Paperless-Token:")
+
+        provider_var = tk.StringVar(
+            value=ai.PROVIDER_OLLAMA if self._uses_ollama() else ai.PROVIDER_GEMINI,
+        )
+        prov_f = tk.Frame(self.settings_win)
+        prov_f.pack(fill="x", padx=15, pady=(8, 0))
+        tk.Label(prov_f, text="KI-Analyse:", font=("Segoe UI", 9, "bold")).pack(side="left")
+        prov_help = tk.Label(prov_f, text=" [?]", fg="blue", cursor="hand2", font=("Segoe UI", 8, "bold"))
+        prov_help.pack(side="left")
+        prov_help.bind("<Button-1>", lambda _e: self.show_detailed_help("ai_provider"))
+
+        ai_box = tk.Frame(self.settings_win)
+        ollama_f = tk.Frame(ai_box)
+        gemini_f = tk.Frame(ai_box)
+        add_field(ollama_f, "ollama_model", "Ollama-Modell:")
+        add_field(gemini_f, "api_key", "Gemini API Key:")
+        add_field(gemini_f, "model", "KI-Modell:")
+
+        def show_provider_fields() -> None:
+            ollama_f.pack_forget()
+            gemini_f.pack_forget()
+            active = ollama_f if provider_var.get() == ai.PROVIDER_OLLAMA else gemini_f
+            active.pack(fill="x")
+
+        for value, text in ((ai.PROVIDER_OLLAMA, "Lokal (Ollama)"), (ai.PROVIDER_GEMINI, "Gemini")):
+            tk.Radiobutton(
+                prov_f, text=text, value=value, variable=provider_var,
+                command=show_provider_fields, font=("Segoe UI", 9), cursor="hand2",
+            ).pack(side="left", padx=(10, 0))
+        ai_box.pack(fill="x")
+        show_provider_fields()
 
         self.auto_opt_var = tk.BooleanVar(value=self.api_settings.get("auto_optimize", True))
         tk.Checkbutton(
@@ -619,6 +695,10 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
         def save() -> None:
             for k, e in entries.items():
                 self.api_settings[k] = e.get()
+            self.api_settings["ai_provider"] = provider_var.get()
+            self.api_settings["ollama_model"] = (
+                self.api_settings["ollama_model"].strip() or ai.OLLAMA_DEFAULT_MODEL
+            )
             self.api_settings["auto_optimize"] = self.auto_opt_var.get()
             self.api_settings["opt_intensity"] = self.opt_slider.get()
             self.api_settings["jpeg_quality"] = self.qual_slider.get()
@@ -637,6 +717,7 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
             activebackground="#005a9e", activeforeground="white",
             command=save, padx=20, pady=5,
         ).pack(pady=15)
+        center_window(self.settings_win, self)
 
     # ------------------------------------------------------------------ Drop / KI
     def handle_drop(self, event: tk.Event) -> None:
@@ -694,11 +775,12 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
     def start_batch_ai(self) -> None:
         if not self.file_data_list:
             return
-        if not self.api_settings.get("api_key"):
+        if not self._uses_ollama() and not self.api_settings.get("api_key"):
             InfoDialog(
                 self, "Gemini API-Key fehlt",
-                "Für die KI-Analyse wird ein Gemini API-Key benötigt.\n"
-                "Du kannst ihn in den Einstellungen hinterlegen.",
+                "Für die KI-Analyse mit Gemini wird ein API-Key benötigt.\n"
+                "Du kannst ihn in den Einstellungen hinterlegen oder auf "
+                "„Lokal (Ollama)“ umstellen.",
                 is_error=True,
                 action_label="Einstellungen öffnen",
                 action=self.open_settings,
@@ -714,71 +796,76 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
         threading.Thread(target=self.run_batch_ai, args=(progress,), daemon=True).start()
 
     def run_batch_ai(self, progress: ProgressDialog) -> None:
-        # Lazy-Import: google-genai ist eine schwere Dependency,
-        # bei jedem Programmstart vermeiden wir den Import.
-        from google import genai
-        from google.genai import types
-
+        """Worker-Thread: analysiert das Deckblatt jeder Datei. UI-Updates
+        ausschließlich über ``self.after(0, ...)``."""
+        use_ollama = self._uses_ollama()
+        error: tuple[str, str] | None = None  # (Titel, Meldung)
+        failed = 0
+        last_ollama_error = ""
         try:
-            client = genai.Client(api_key=self.api_settings["api_key"])
-            prompt_template = (
-                'Analysiere die gezeigte Seite (Deckblatt) eines Dokuments. Falls es sich um ein '
-                'gebündeltes Dokument mit mehreren Belegen handelt, ist ausschließlich der erste '
-                'Beleg auf dem Deckblatt relevant – ignoriere alle weiteren. '
-                'Gib NUR ein einzelnes JSON-Objekt zurück, ohne Erklärungen und ohne Array: '
-                '{{"kategorie": "...", "datum": "JJJJ-MM-TT", "aussteller": "...", "betrag": "..."}}. '
-                'Erlaubte Kategorien: {cats}.'
-            )
-            prompt = prompt_template.format(cats=CATEGORIES[1:])
+            if use_ollama:
+                model = self._ollama_model()
+                ai.check_ollama(model)
+            else:
+                model = self.api_settings["model"]
+                client = ai.create_gemini_client(self.api_settings["api_key"])
 
             for idx, data in enumerate(self.file_data_list, start=1):
                 short_name = os.path.basename(data.get("path", ""))[:60]
-                self.after(0, lambda i=idx, n=short_name:
-                           progress.update_progress(i - 1, f"Datei {i}: {n}"))
+                label = f"Datei {idx}: {short_name}"
+                if use_ollama and idx == 1:
+                    label += "\nDas Modell wird geladen, das dauert beim ersten Mal etwas."
+                self.after(0, lambda i=idx, t=label: progress.update_progress(i - 1, t))
                 try:
-                    doc = fitz.open(data["path"])
-                    pix = doc.load_page(0).get_pixmap(matrix=fitz.Matrix(EDIT_RENDER_ZOOM, EDIT_RENDER_ZOOM))
-                    img_bytes = pix.tobytes("jpeg")
-                    doc.close()
+                    with fitz.open(data["path"]) as doc:
+                        pix = doc.load_page(0).get_pixmap(matrix=fitz.Matrix(EDIT_RENDER_ZOOM, EDIT_RENDER_ZOOM))
+                        img_bytes = pix.tobytes("jpeg")
 
-                    resp = client.models.generate_content(
-                        model=self.api_settings["model"],
-                        contents=[types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg"), prompt],
-                        config=types.GenerateContentConfig(response_mime_type="application/json"),
-                    )
-                    res = json.loads(resp.text)
-                    if isinstance(res, list):
-                        res = res[0] if res else None
-                    if res:
-                        cat = res.get("kategorie", "Information")
-                        date = fix_date_format(str(res.get("datum", "")))
-                        ausst = sanitize_filename(str(res.get("aussteller", "Unbenannt")))
-                        raw_b = str(res.get("betrag", "0")).replace(",", ".")
-                        cleaned = re.sub(r"[^0-9.]", "", raw_b)
-                        b_val = float(cleaned) if cleaned else 0
-                        data["suggested_name"] = sanitize_filename(
-                            f"{cat}_-_{date}_{ausst}"
-                            + (f"_{str(b_val).replace('.', '-')}EUR" if b_val > 0 else "")
-                        )
-                        data["cat"] = cat
+                    if use_ollama:
+                        res = ai.analyze_ollama(img_bytes, model)
+                    else:
+                        res = ai.analyze_gemini(client, img_bytes, model)
+                    parsed = ai.parse_result(res)
+                    if parsed:
+                        data["cat"], data["suggested_name"] = parsed
                     self.after(0, self.refresh_grid)
+                except ai.OllamaError as exc:
+                    if exc.fatal:
+                        raise
+                    failed += 1
+                    last_ollama_error = str(exc)
+                    logger.exception("KI-Analyse für Datei fehlgeschlagen: %s", data.get("path"))
                 except Exception:
                     logger.exception("KI-Analyse für Datei fehlgeschlagen: %s", data.get("path"))
                 self.after(0, lambda i=idx: progress.update_progress(i))
+            if failed:
+                error = (
+                    "KI-Analyse unvollständig",
+                    f"{failed} Datei(en) konnten nicht analysiert werden.\n\n{last_ollama_error}",
+                )
+        except ai.OllamaError as exc:
+            logger.warning("Ollama: %s", exc, exc_info=True)
+            error = ("Ollama", str(exc))
         except Exception:
             logger.exception("KI-Client konnte nicht initialisiert werden")
-            self.after(0, lambda: InfoDialog(
-                self, "KI-Fehler",
+            error = (
+                "KI-Fehler",
                 "Der Gemini API-Key wurde nicht akzeptiert oder das Modell ist nicht erreichbar.\n"
                 "Bitte Key in den Einstellungen prüfen.",
-                is_error=True,
-                action_label="Einstellungen öffnen",
-                action=self.open_settings,
-            ))
+            )
         self.after(0, progress.close)
         self.after(0, self.spinner.stop)
         self.after(0, lambda: self.status_lbl.config(text="Bereit", fg="#666"))
         self.after(0, lambda: self._set_status_action("Bereit"))
+        if error:
+            # Erst nach progress.close, damit der Meldungsdialog den Fokus behält.
+            title, message = error
+            self.after(0, lambda: InfoDialog(
+                self, title, message,
+                is_error=True,
+                action_label="Einstellungen öffnen",
+                action=self.open_settings,
+            ))
 
     # ------------------------------------------------------------------ Bündeln / Listenverwaltung
     def merge_files(self) -> None:

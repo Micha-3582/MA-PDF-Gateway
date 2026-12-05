@@ -42,7 +42,10 @@ DEFAULTS: dict[str, Any] = {
     "url": "",
     "token": "",          # nur im Memory, nicht persistent in JSON
     "api_key": "",        # nur im Memory, nicht persistent in JSON
-    "model": "gemini-2.5-flash",
+    # KI-Analyse: "ollama" (lokal auf diesem PC) oder "gemini" (Google-Cloud)
+    "ai_provider": "ollama",
+    "model": "gemini-2.5-flash",   # Gemini-Modell
+    "ollama_model": "gemma4:12b",
     "auto_optimize": True,
     "opt_intensity": 60,
     "jpeg_quality": 75,

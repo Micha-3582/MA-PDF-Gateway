@@ -27,6 +27,7 @@ hiddenimports += collect_submodules('pdf_gateway')
 hiddenimports += [
     'pdf_gateway.app',
     'pdf_gateway.about',
+    'pdf_gateway.ai',
     'pdf_gateway.constants',
     'pdf_gateway.crash_handler',
     'pdf_gateway.editor_window',

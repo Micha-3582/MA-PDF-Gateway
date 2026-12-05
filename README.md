@@ -17,7 +17,7 @@ direkt an deine Paperless-ngx-Instanz oder speichert es lokal.
 - **Mini-Editor** zum Aufbringen von Text, Stempeln, Unterschriften und Logos
 - **Bündeln** mehrerer Dokumente zu einem PDF
 - **Kategorie für mehrere Dateien gleichzeitig**: alle markieren, bei einer Datei die Kategorie wählen – gilt für alle markierten
-- **KI-Klassifizierung** via Google Gemini: erkennt Kategorie, Datum, Aussteller, Betrag → schlägt sprechenden Dateinamen vor
+- **KI-Klassifizierung** lokal mit Ollama oder via Google Gemini: erkennt Kategorie, Datum, Aussteller, Betrag → schlägt sprechenden Dateinamen vor
 - **Direkter Upload** an Paperless-ngx (Token-Auth), oder lokales Speichern
 - **Logging** in `~/Documents/MA-PDF Gateway/gateway.log`
 - **Crash-Handler**, **Single-Instance**, **Versions-Check**, **What's New**-Dialog
@@ -30,7 +30,7 @@ Settings, Logs und Temp-Dateien liegen im Nutzerordner:
 
 ```
 %USERPROFILE%\Documents\MA-PDF Gateway\
-├── gateway_settings.json   # Paperless-URL, Token, Gemini-Key, Optimierungs-Werte
+├── gateway_settings.json   # Paperless-URL, KI-Auswahl und Modelle, Optimierungs-Werte
 ├── gateway.log             # Diagnose-Log
 └── Temp\                   # wird beim Beenden geleert
 ```
@@ -41,12 +41,31 @@ Settings, Logs und Temp-Dateien liegen im Nutzerordner:
 2. Eintragen:
    - **Paperless URL** (z. B. `https://paperless.example.de`)
    - **Paperless Token** (im Paperless-Profil zu finden)
-   - **Gemini API Key** (für KI-Analyse, optional — kostenlos auf [aistudio.google.com](https://aistudio.google.com/app/apikey))
+   - **KI-Analyse** (optional): **Lokal (Ollama)** oder **Gemini**, siehe unten
 3. Speichern. Dateien per Drag&Drop ins Fenster ziehen. Buttons unten:
    - 🔗 **Bündeln** — markierte Dateien zu einem PDF zusammenführen
    - 🪄 **KI-Analyse** — Dateiname automatisch aus Doku-Inhalt vorschlagen
    - 💾 **Speichern** — lokal als PDF
    - 📤 **Senden** — direkt an Paperless
+
+## KI-Analyse: lokal oder Gemini
+
+In den Einstellungen unter **KI-Analyse** wählbar, voreingestellt ist **Lokal (Ollama)**.
+
+**Lokal (Ollama)** — die Analyse läuft auf dem eigenen PC, kein Dokument verlässt den Rechner, kein API-Schlüssel nötig.
+
+1. [Ollama](https://ollama.com/download) installieren und starten
+2. Modell laden:
+
+```powershell
+ollama pull gemma4:12b
+```
+
+Das Modell ist rund 8 GB groß; sinnvoll ist eine Grafikkarte mit entsprechend viel Speicher. Der erste Beleg dauert etwas länger, weil das Modell geladen wird. Ein anderes Modell mit Bilderkennung kann in den Einstellungen eingetragen werden.
+
+**Gemini** — das Deckblatt wird zur Analyse an Google gesendet. API-Key auf [aistudio.google.com](https://aistudio.google.com/app/apikey) erstellen und eintragen.
+
+In beiden Fällen wird nur die erste Seite eines Dokuments ausgewertet. Die Vorschläge vor dem Senden kurz prüfen.
 
 ## Paperless-ngx Empfehlungen
 
@@ -106,6 +125,7 @@ PDF-Gateway/
 │   ├── version_check.py      # Update-Check
 │   ├── whats_new.py          # "Was ist neu"-Dialog
 │   ├── about.py              # About-Dialog
+│   ├── ai.py                 # KI-Klassifizierung (Ollama/Gemini)
 │   ├── image_ops.py          # enhance_document_image
 │   ├── pdf_ops.py            # normalize_pdf_to_a4, calculate_safe_matrix, …
 │   ├── widgets.py            # InfoDialog, LoadingSpinner, ToolTip, apply_icon
