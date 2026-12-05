@@ -21,6 +21,7 @@ from .widgets import apply_icon
 
 
 WEBSITE_URL = "https://ma-multiservice.de"
+SOURCE_URL = "https://github.com/Micha-3582/MA-PDF-Gateway"
 
 
 def _open_path(path: str) -> None:
@@ -107,6 +108,13 @@ def show_about(parent: tk.Misc) -> None:
         main_f, text="© MA-Multiservice.de",
         font=("Segoe UI", 9, "italic"), bg="white", fg="#888",
     ).pack()
+
+    lbl_source = tk.Label(
+        main_f, text="Freie Software (AGPL-3.0), ohne Gewährleistung – Quellcode ansehen",
+        font=("Segoe UI", 8, "underline"), bg="white", fg="#0078d7", cursor="hand2",
+    )
+    lbl_source.pack(pady=(4, 0))
+    lbl_source.bind("<Button-1>", lambda _e: webbrowser.open(SOURCE_URL))
 
     # Action-Buttons
     btn_row = tk.Frame(main_f, bg="white")

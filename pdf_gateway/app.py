@@ -23,6 +23,7 @@ from tkinterdnd2 import DND_FILES, TkinterDnD
 from . import __version__
 from . import ai
 from . import settings as settings_module
+from . import version_check
 from .constants import (
     CATEGORIES,
     EDIT_RENDER_ZOOM,
@@ -93,6 +94,14 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
         header.pack(fill="x")
         tk.Label(header, text="MA-PDF Gateway", font=("Segoe UI", 14, "bold"), bg="white").pack(side="left")
         tk.Label(header, text=f"v{__version__}", font=("Segoe UI", 9), bg="white", fg="#888").pack(side="left", padx=(8, 0), pady=(6, 0))
+        # Erscheint nur, wenn eine neue Version gefunden wurde.
+        self.update_info: version_check.UpdateInfo | None = None
+        self.btn_update = tk.Button(
+            header, font=("Segoe UI", 9, "bold"), bg="#28a745", fg="white", bd=0,
+            relief="flat", cursor="hand2", padx=10, pady=2,
+            activebackground="#218838", activeforeground="white",
+            command=self.install_update,
+        )
         self.status_lbl = tk.Label(header, text="Bereit", font=("Segoe UI", 9), bg="white", fg="#666")
         self.status_lbl.pack(side="right", padx=(5, 0))
         self.spinner = LoadingSpinner(header)
@@ -362,11 +371,108 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
         last_seen_version erledigt ``whats_new.mark_seen()`` im Schließen-
         Callback selbst.
         """
+        if version_check.can_self_update():
+            self.check_for_update(silent=True)
         if should_show_release_notes(self.api_settings):
             try:
                 show_release_notes(self, self.api_settings)
             except Exception:
                 logger.exception("Release-Notes-Dialog fehlgeschlagen")
+
+    # ------------------------------------------------------------------ Update
+    def check_for_update(self, silent: bool) -> None:
+        """Fragt im Hintergrund nach einer neuen Version. ``silent`` (beim
+        Start): nur den Update-Knopf zeigen, sonst nichts melden."""
+        def worker() -> None:
+            info: version_check.UpdateInfo | None = None
+            error = ""
+            try:
+                info = version_check.fetch_latest()
+            except version_check.UpdateError as exc:
+                error = str(exc)
+            except Exception:
+                logger.exception("Update-Prüfung fehlgeschlagen")
+                error = "Die Update-Prüfung ist fehlgeschlagen."
+            self.after(0, lambda: self._on_update_checked(info, error, silent))
+
+        threading.Thread(target=worker, daemon=True, name="update-check").start()
+
+    def _on_update_checked(
+        self, info: version_check.UpdateInfo | None, error: str, silent: bool,
+    ) -> None:
+        if info:
+            self.update_info = info
+            self.btn_update.config(text=f"⬆ Update auf {info.version}")
+            self.btn_update.pack(side="left", padx=(15, 0))
+            if not silent:
+                self.install_update()
+        elif not silent:
+            if error:
+                InfoDialog(self, "Update", error, is_error=True)
+            else:
+                InfoDialog(self, "Update", f"Version {__version__} ist aktuell.")
+
+    def install_update(self) -> None:
+        """Nach Rückfrage: Installer laden, prüfen, starten, App beenden."""
+        info = self.update_info
+        if info is None:
+            return
+        if not version_check.can_self_update():
+            InfoDialog(
+                self, "Update",
+                f"Version {info.version} ist verfügbar. Selbst aktualisieren kann sich "
+                "nur die installierte App.",
+            )
+            return
+
+        message = f"Version {info.version} installieren?\n\nDas Programm wird beendet und danach neu gestartet."
+        if info.notes:
+            notes = info.notes if len(info.notes) <= 600 else info.notes[:600] + " …"
+            message += f"\n\n{notes}"
+        if self.file_data_list:
+            message += (
+                f"\n\nAchtung: {len(self.file_data_list)} Dokument(e) in der Liste sind noch "
+                "nicht gesendet oder gespeichert und gehen dabei verloren."
+            )
+        confirm = ConfirmDialog(self, "Update", message, confirm_label="Jetzt aktualisieren")
+        self.wait_window(confirm)
+        if not confirm.result:
+            return
+
+        if self.settings_win and self.settings_win.winfo_exists():
+            self.settings_win.destroy()
+        progress = ProgressDialog(self, "Update wird geladen", total=100)
+        progress.update_progress(0, f"Version {info.version} wird heruntergeladen …")
+
+        def worker() -> None:
+            last = [-1]
+
+            def report(fraction: float) -> None:
+                percent = int(fraction * 100)
+                if percent != last[0]:
+                    last[0] = percent
+                    self.after(0, lambda p=percent: progress.update_progress(p))
+
+            try:
+                path = version_check.download(info, report)
+                version_check.start_installer(path)
+            except version_check.UpdateError as exc:
+                message_ = str(exc)
+                self.after(0, lambda: self._update_failed(progress, message_))
+            except Exception:
+                logger.exception("Update fehlgeschlagen")
+                self.after(0, lambda: self._update_failed(progress, "Das Update ist fehlgeschlagen."))
+            else:
+                self.after(0, self.on_closing)
+
+        threading.Thread(target=worker, daemon=True, name="update-download").start()
+
+    def _update_failed(self, progress: ProgressDialog, message: str) -> None:
+        progress.close()
+        InfoDialog(
+            self, "Update fehlgeschlagen", message, is_error=True,
+            action_label="Log öffnen", action=self._open_log_file,
+        )
 
     def _open_log_file(self) -> None:
         """Öffnet das gateway.log im System-Standardprogramm."""
@@ -687,6 +793,19 @@ class PaperlessNextGen(TkinterDnD.Tk):  # type: ignore[misc]
         ).pack(side="left")
         tk.Button(
             win_f, text="Zurücksetzen", command=self._reset_window_position,
+            font=("Segoe UI", 9), bg="#e2e6ea", fg="#333", bd=0, relief="flat",
+            cursor="hand2", padx=10,
+            activebackground="#dae0e5", activeforeground="#333",
+        ).pack(side="right")
+
+        upd_f = tk.Frame(self.settings_win, bg="white")
+        upd_f.pack(fill="x", padx=15, pady=(5, 0))
+        tk.Label(
+            upd_f, text=f"Installierte Version: {__version__}",
+            font=("Segoe UI", 9), bg="white", fg="#444",
+        ).pack(side="left")
+        tk.Button(
+            upd_f, text="Nach Updates suchen", command=lambda: self.check_for_update(silent=False),
             font=("Segoe UI", 9), bg="#e2e6ea", fg="#333", bd=0, relief="flat",
             cursor="hand2", padx=10,
             activebackground="#dae0e5", activeforeground="#333",

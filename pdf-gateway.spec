@@ -17,6 +17,8 @@ datas += [('icon.ico', '.')]
 # CHANGELOG mit ausliefern, damit der "Was ist neu"-Dialog daraus den
 # vollständigen Verlauf öffnen kann.
 datas += [('CHANGELOG.md', '.')]
+# Lizenztext gehört zum ausgelieferten Programm (AGPL-3.0).
+datas += [('LICENSE', '.')]
 
 hiddenimports = collect_submodules('tkinterdnd2')
 # pdf_gateway: alle Submodule explizit einsammeln. collect_submodules() wird

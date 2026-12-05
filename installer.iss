@@ -39,6 +39,9 @@ DisableDirPage=auto
 AllowNoIcons=yes
 UsePreviousAppDir=yes
 UsePreviousGroup=yes
+; Beim Update laufende Programmdateien freigeben; den Neustart macht [Run].
+CloseApplications=yes
+RestartApplications=no
 
 ; Komprimierung & Look
 Compression=lzma2/ultra
@@ -72,6 +75,33 @@ Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Update aus dem Programm heraus (still, mit /RESTARTAPP=1): wieder starten.
+Filename: "{app}\{#AppExeName}"; Flags: nowait; Check: RestartRequested
+
+[Code]
+// Beim Update aus dem Programm heraus haelt die App diesen Mutex, bis sie
+// beendet ist. Vorher zu installieren bricht ab (Dateien noch in Benutzung).
+function InitializeSetup: Boolean;
+var
+  Waited: Integer;
+begin
+  if CheckForMutexes('MA-PDF-Gateway-Update') then
+  begin
+    Waited := 0;
+    while CheckForMutexes('MA-PDF-Gateway-Update') and (Waited < 300) do
+    begin
+      Sleep(200);
+      Waited := Waited + 1;
+    end;
+    Sleep(1000);
+  end;
+  Result := True;
+end;
+
+function RestartRequested: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RESTARTAPP|0}') = '1');
+end;
 
 [UninstallDelete]
 ; Caches/Logs liegen unter Documents — die behalten wir bewusst, damit

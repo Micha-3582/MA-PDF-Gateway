@@ -24,7 +24,13 @@ direkt an deine Paperless-ngx-Instanz oder speichert es lokal.
 
 ## Installation (Endnutzer)
 
-Den Installer `MA-PDF-Gateway-v<version>.exe` ausführen — keine Admin-Rechte nötig, kein UAC-Prompt. Die App wird unter `%LOCALAPPDATA%\Programs\MA-PDF Gateway` installiert.
+Den Installer `MA-PDF-Gateway-v<version>.exe` aus den [Releases](https://github.com/Micha-3582/MA-PDF-Gateway/releases/latest) herunterladen und ausführen — keine Admin-Rechte nötig, kein UAC-Prompt. Die App wird unter `%LOCALAPPDATA%\Programs\MA-PDF Gateway` installiert.
+
+### Updates
+
+Die installierte App sucht beim Start nach einer neuen Version. Ist eine da, erscheint oben der Knopf **Update auf …**; „Jetzt aktualisieren“ lädt den Installer, prüft die SHA-256-Prüfsumme, installiert ohne Rückfragen und startet neu. Einstellungen bleiben erhalten. Manuell: Einstellungen → **Nach Updates suchen**.
+
+Quelle sind die GitHub-Releases des in `pdf_gateway/version_check.py` eingetragenen Repos (`UPDATE_REPO`); sie müssen ohne Anmeldung lesbar sein. Ein Release braucht den Tag `v<version>` und den Anhang `MA-PDF-Gateway-v<version>.exe`.
 
 Settings, Logs und Temp-Dateien liegen im Nutzerordner:
 
@@ -122,7 +128,7 @@ PDF-Gateway/
 │   ├── security.py           # Token-/Key-Handling
 │   ├── crash_handler.py      # Unhandled-Exception-Hook
 │   ├── single_instance.py    # verhindert Mehrfachstart
-│   ├── version_check.py      # Update-Check
+│   ├── version_check.py      # Update: prüfen, laden, installieren
 │   ├── whats_new.py          # "Was ist neu"-Dialog
 │   ├── about.py              # About-Dialog
 │   ├── ai.py                 # KI-Klassifizierung (Ollama/Gemini)
@@ -137,6 +143,7 @@ PDF-Gateway/
 ├── installer.iss             # Inno-Setup-Skript (Per-User-Installation)
 ├── build.ps1                 # Build-Automatisierung
 ├── icon.ico                  # App-Icon
+├── LICENSE                   # AGPL-3.0
 ├── README.md                 # diese Datei
 └── CHANGELOG.md              # Versionshistorie
 ```
@@ -154,3 +161,7 @@ Sie wird vom Build-Skript automatisch übernommen — also nur dort ändern.
 ## Lizenz
 
 © MA-Multiservice.de
+
+Freie Software unter der [GNU Affero General Public License v3.0](LICENSE): Nutzen, Ändern und Weitergeben ist erlaubt; wer das Programm oder eine geänderte Fassung weitergibt, muss den Quellcode unter derselben Lizenz mitliefern. Ohne jede Gewährleistung.
+
+Wichtige Bestandteile: [PyMuPDF](https://github.com/pymupdf/PyMuPDF) (AGPL-3.0), [img2pdf](https://gitlab.mister-muffin.de/josch/img2pdf) (LGPL-3.0).

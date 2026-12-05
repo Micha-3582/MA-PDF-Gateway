@@ -3,6 +3,16 @@
 Alle nennenswerten Änderungen werden hier dokumentiert.
 Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [1.9.0] — 2026-12-05
+
+### Hinzugefügt
+- **Update aus dem Programm heraus:** Beim Start wird nach einer neuen Version gesucht; ist eine da, erscheint oben ein Knopf. „Jetzt aktualisieren“ lädt den Installer, vergleicht die SHA-256-Prüfsumme, installiert ohne Rückfragen und startet neu. Einstellungen bleiben erhalten. Außerdem „Nach Updates suchen“ in den Einstellungen.
+
+### Geändert
+- Das Programm ist jetzt **Open Source unter AGPL-3.0**; Quellcode und Installer liegen öffentlich auf GitHub.
+
+---
+
 ## [1.8.0] — 2026-12-05
 
 ### Hinzugefügt
